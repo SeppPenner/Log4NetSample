@@ -10,7 +10,7 @@ copy the two relevant files or read them on GitHub.
 
 One solution `src/Log4NetSample.sln` with exactly one project:
 
-- `src/Log4NetSample/Log4NetSample.csproj`, `OutputType` `Exe`, `TargetFramework` `net9.0`.
+- `src/Log4NetSample/Log4NetSample.csproj`, `OutputType` `Exe`, `TargetFramework` `net10.0`.
 
 Layout inside `src/Log4NetSample`:
 
@@ -35,7 +35,7 @@ is a ReSharper user dictionary with the single word `H_00E4mmer`. There is no `U
 dotnet build src/Log4NetSample.sln
 ```
 
-- Single target framework `net9.0`, no multi-targeting, no `RuntimeIdentifiers`. Nothing in the code
+- Single target framework `net10.0`, no multi-targeting, no `RuntimeIdentifiers`. Nothing in the code
   is Windows specific.
 - All build properties live directly in the one `.csproj`. There is **no** `Directory.Build.props` in
   this repository.
@@ -51,7 +51,7 @@ dotnet build src/Log4NetSample.sln
   them answers 404 for public packages, restore fails with `NU1301`. Then build with an explicit
   source: `dotnet build src/Log4NetSample.sln --source https://api.nuget.org/v3/index.json`.
 - There are no tests. A behaviour change is verified by running
-  `src/Log4NetSample/bin/Release/net9.0/Log4NetSample.exe` and checking that `Errorlog.txt` appears
+  `src/Log4NetSample/bin/Release/net10.0/Log4NetSample.exe` and checking that `Errorlog.txt` appears
   next to it with both expected lines and that the run prints nothing to stderr. Never claim a run
   happened without running it.
 
