@@ -10,16 +10,17 @@ copy the two relevant files or read them on GitHub.
 
 One solution `src/Log4NetSample.sln` with exactly one project:
 
-- `src/Log4NetSample/Log4NetSample.csproj`, `OutputType` `Library`, `TargetFramework` `net9.0`.
+- `src/Log4NetSample/Log4NetSample.csproj`, `OutputType` `Exe`, `TargetFramework` `net9.0`.
 
 Layout inside `src/Log4NetSample`:
 
 - `Program.cs`: the whole sample. A static class `Program` with a `private static readonly ILog Logger`
-  built from `MethodBase.GetCurrentMethod()?.DeclaringType ?? typeof(Program)` and a `Main` that logs
-  one info and one error line.
-- `App.config`: the log4net configuration. A `RollingFileAppender` writing `Errorlog.txt`, rolling by
-  size at 250MB with 10 backups, `staticLogFileName` true, a `PatternLayout` with the conversion
-  pattern `%date [%thread] %-5level %logger [%property{NDC}] - %message%newline`, root level `ALL`.
+  built from `MethodBase.GetCurrentMethod()?.DeclaringType ?? typeof(Program)` and a `Main` that calls
+  `XmlConfigurator.Configure()` and then logs one info and one error line.
+- `App.config`: the log4net configuration, copied to the output as `Log4NetSample.dll.config`. A
+  `RollingFileAppender` writing `Errorlog.txt`, rolling by size at 250MB with 10 backups,
+  `staticLogFileName` true, a `PatternLayout` with the conversion pattern
+  `%date [%thread] %-5level %logger [%property{NDC}] - %message%newline`, root level `ALL`.
 - `GlobalUsings.cs`: all usings of the project.
 
 Repository root: `README.md` (the only user documentation, badges plus a link to the changelog, note
@@ -49,8 +50,9 @@ dotnet build src/Log4NetSample.sln
 - Restore needs nuget.org. Several private feeds are configured globally on this machine. If one of
   them answers 404 for public packages, restore fails with `NU1301`. Then build with an explicit
   source: `dotnet build src/Log4NetSample.sln --source https://api.nuget.org/v3/index.json`.
-- There are no tests. A behaviour change is verified by building the sample as an executable and
-  checking that `Errorlog.txt` appears next to the binary with both expected lines. Never claim a run
+- There are no tests. A behaviour change is verified by running
+  `src/Log4NetSample/bin/Release/net9.0/Log4NetSample.exe` and checking that `Errorlog.txt` appears
+  next to it with both expected lines and that the run prints nothing to stderr. Never claim a run
   happened without running it.
 
 ## Code conventions
@@ -75,32 +77,25 @@ Follow the surrounding code, it is consistent throughout every file:
 - No file in this repository has a byte order mark, and every file uses CRLF. Keep it that way when
   writing files with a script.
 
-## Known defects
-
-These are broken, not deliberate. Do not document them away, fix them:
-
-- **The sample does not log anything.** `Main` never calls `XmlConfigurator.Configure()` and there is
-  no `[assembly: XmlConfigurator]` attribute, so the log4net repository stays unconfigured, the two
-  `Logger` calls go nowhere and no `Errorlog.txt` is written.
-- **`App.config` is invalid for `ConfigurationManager`.** The element order is `<startup>` first,
-  `<configSections>` second, but `<configSections>` has to be the first child of `<configuration>`.
-  Every read of the configuration fails with
-  `Only one <configSections> element allowed per config file and if present must be the first child of the root <configuration> element`,
-  which log4net prints seven times to stderr during startup.
-- **The `<startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8"/></startup>` block**
-  is a leftover of the .NET Framework days and has no meaning for a .NET 5 or newer project. It is
-  what pushes `<configSections>` out of first position.
-- **`OutputType` is `Library` although `Program.cs` has a `Main`.** The sample cannot be started, and
-  a `.dll.config` is only read as the application configuration when its assembly is the entry
-  assembly, so the configuration would not be found even after the two fixes above.
-
 ## Known quirks
 
 Do not silently "clean up" these, they are existing behaviour:
 
-- **`log4net.dll` is not next to the build output.** For a project with `OutputType` `Library` the
-  SDK does not copy package dependencies into `bin`, they are resolved through `deps.json` by the
-  consuming application.
+- **Three things have to hold together for the sample to log at all**, and up to version 1.0.9.0 none
+  of them did. `Main` has to call `XmlConfigurator.Configure()`, because without that call, and
+  without an `[assembly: XmlConfigurator]` attribute, the log4net repository stays unconfigured and
+  every `Logger` call goes nowhere. `<configSections>` has to be the first child of `<configuration>`
+  in `App.config`, otherwise `ConfigurationManager` refuses the whole file with
+  `Only one <configSections> element allowed per config file and if present must be the first child of the root <configuration> element`
+  and log4net prints that stack trace seven times to stderr. And the project has to stay `Exe`,
+  because a `.dll.config` is only read as the application configuration when its assembly is the
+  entry assembly. Change any one of the three and the sample silently stops writing its log file.
+- **No `<startup><supportedRuntime/></startup>` block in `App.config`.** It was a leftover of the
+  .NET Framework days, it means nothing for a .NET 5 or newer project, and it was what pushed
+  `<configSections>` out of first position. Visual Studio does not put it back, editors that
+  regenerate an `App.config` from a template might.
+- **`Errorlog.txt` is written next to the binary** and `appendToFile` is `true`, so repeated runs
+  keep appending to the same file instead of replacing it.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
   configured outside of this repository. There is no `.github` folder and no pipeline file here.
 - **`.gitattributes` sets `* text=auto`**, every other rule of the Visual Studio template below it is
