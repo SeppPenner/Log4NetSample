@@ -8,9 +8,10 @@ The whole sample is one class with one method. The repository is a code example,
 published as a NuGet package: no `GeneratePackageOnBuild`, no push script, no installer. Consumers
 copy the two relevant files or read them on GitHub.
 
-One solution `src/Log4NetSample.sln` with exactly one project:
+One solution `src/Log4NetSample.sln` with exactly two projects:
 
-- `src/Log4NetSample/Log4NetSample.csproj`, `OutputType` `Exe`, `TargetFramework` `net10.0`.
+- `src/Log4NetSample/Log4NetSample.csproj`, `OutputType` `Exe`, the sample itself.
+- `src/Log4NetSample.Tests/Log4NetSample.Tests.csproj`, MSTest, added in version 1.0.10.0.
 
 Layout inside `src/Log4NetSample`:
 
@@ -23,11 +24,24 @@ Layout inside `src/Log4NetSample`:
   `%date [%thread] %-5level %logger [%property{NDC}] - %message%newline`, root level `ALL`.
 - `GlobalUsings.cs`: all usings of the project.
 
+Layout inside `src/Log4NetSample.Tests`:
+
+- `AppConfigTests.cs`: the shipped `App.config` read as XML. The position of `<configSections>`, the
+  absence of `<startup>`, the section handler registration, the appender and its settings, the layout
+  and the root logger.
+- `LoggingTests.cs`: the same configuration used for real. The two messages of the sample, the
+  conversion pattern of a written line, a debug message passing the root level `ALL` and a second run
+  appending instead of replacing.
+- `ProgramTests.cs`: `Program.Main` checked with a `MemoryAppender`.
+- `TestDataProvider.cs`: the file name of the configuration, the expected messages and the two helpers
+  that create a test directory and configure an own log4net repository from the configuration.
+- `GlobalUsings.cs`: all usings of the test project.
+
 Repository root: `README.md` (the only user documentation, badges plus a link to the changelog, note
 the upper case name, sibling repositories call it `Readme.md`), `Changelog.md`, `License.txt` (MIT),
 `.gitattributes` and `.gitignore`. `src/.editorconfig` holds the code style, `src/Log4NetSample.sln.DotSettings`
 is a ReSharper user dictionary with the single word `H_00E4mmer`. There is no `Updating.md`, no
-`HowToUse.md`, no screenshots and no test project.
+`HowToUse.md` and no screenshots.
 
 ## Build
 
@@ -35,10 +49,14 @@ is a ReSharper user dictionary with the single word `H_00E4mmer`. There is no `U
 dotnet build src/Log4NetSample.sln
 ```
 
-- Single target framework `net10.0`, no multi-targeting, no `RuntimeIdentifiers`. Nothing in the code
-  is Windows specific.
-- All build properties live directly in the one `.csproj`. There is **no** `Directory.Build.props` in
-  this repository.
+```powershell
+dotnet test src/Log4NetSample.sln
+```
+
+- Single target framework `net10.0` in both projects, no multi-targeting, no `RuntimeIdentifiers`.
+  Nothing in the code is Windows specific.
+- All build properties live directly in the two `.csproj` files and are duplicated there. There is
+  **no** `Directory.Build.props` in this repository.
 - `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
   from restore included. A clean build reports zero warnings, keep it that way.
 - `NU1803` (HTTP source usage during restore) is the one warning suppressed via `NoWarn`. It is
@@ -50,10 +68,17 @@ dotnet build src/Log4NetSample.sln
 - Restore needs nuget.org. Several private feeds are configured globally on this machine. If one of
   them answers 404 for public packages, restore fails with `NU1301`. Then build with an explicit
   source: `dotnet build src/Log4NetSample.sln --source https://api.nuget.org/v3/index.json`.
-- There are no tests. A behaviour change is verified by running
+- Tests are MSTest, in the single test project `src/Log4NetSample.Tests`, which follows the same
+  package set as the sibling repositories: `Microsoft.NET.Test.Sdk`, `MSTest.TestAdapter`,
+  `MSTest.TestFramework`, `coverlet.collector` and `GitVersion.MsBuild`. `dotnet test` runs 11 tests,
+  they need no network and no fixture outside the repository. Each test of `LoggingTests` writes into
+  its own directory below `Path.GetTempPath()` and deletes it afterwards, so a test run leaves the
+  working tree untouched.
+- Beyond the tests, a behaviour change is verified by running
   `src/Log4NetSample/bin/Release/net10.0/Log4NetSample.exe` and checking that `Errorlog.txt` appears
-  next to it with both expected lines and that the run prints nothing to stderr. Never claim a run
-  happened without running it.
+  next to it with both expected lines and that the run prints nothing to stderr. The tests cannot
+  cover that last part, they configure log4net directly and never go through `ConfigurationManager`.
+  Never claim a run happened without running it.
 
 ## Code conventions
 
@@ -69,8 +94,8 @@ Follow the surrounding code, it is consistent throughout every file:
   that is what the pragma is for. Do not add other pragmas. The comment text in that block is German
   because Visual Studio generated it, leave it alone.
 - Fields, properties, methods and events are always accessed with `this.` qualification
-  (`dotnet_style_qualification_for_*` at severity `warning`). The sample itself is static, so it has
-  no place to show that.
+  (`dotnet_style_qualification_for_*` at severity `warning`). The sample itself is static, so the
+  test project is the only place that shows it.
 - `src/.editorconfig` also enforces braces everywhere, no multiple blank lines, four spaces, CRLF,
   UTF-8, file scoped namespaces, `System` usings sorted first and `IDE0005` as warning. Analyzer
   warnings are fixed, not silenced.
@@ -96,6 +121,12 @@ Do not silently "clean up" these, they are existing behaviour:
   regenerate an `App.config` from a template might.
 - **`Errorlog.txt` is written next to the binary** and `appendToFile` is `true`, so repeated runs
   keep appending to the same file instead of replacing it.
+- **The test project links the `App.config` of the sample**, it does not own a copy. The link puts it
+  into the output as `TestData\App.config`, out of the way of the app config detection of the SDK.
+  A copy would pass the tests while the shipped file rots, that is the whole point of the link.
+- **Every test that logs creates an own log4net repository** with a unique name and shuts it down
+  afterwards. The default repository is global process state, and the `RollingFileAppender` holds a
+  lock on its file, so tests that share either of them start failing in the order they happen to run.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
   configured outside of this repository. There is no `.github` folder and no pipeline file here.
 - **`.gitattributes` sets `* text=auto`**, every other rule of the Visual Studio template below it is
