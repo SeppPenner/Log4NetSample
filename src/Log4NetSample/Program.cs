@@ -24,6 +24,10 @@ public static class Program
     /// </summary>
     public static void Main()
     {
+        // Reads the log4net section from Log4NetSample.dll.config. Without this call the repository
+        // stays unconfigured and nothing is written at all.
+        XmlConfigurator.Configure();
+
         Logger.Info("Application is working.");
         Logger.Error("New error.");
     }
