@@ -53,7 +53,7 @@ dotnet build src/Log4NetSample.sln
 dotnet test src/Log4NetSample.sln
 ```
 
-- Single target framework `net10.0` in both projects, no multi-targeting, no `RuntimeIdentifiers`.
+- Single target framework `net11.0` in both projects, no multi-targeting, no `RuntimeIdentifiers`.
   Nothing in the code is Windows specific.
 - All build properties live directly in the two `.csproj` files and are duplicated there. There is
   **no** `Directory.Build.props` in this repository.
@@ -75,7 +75,7 @@ dotnet test src/Log4NetSample.sln
   its own directory below `Path.GetTempPath()` and deletes it afterwards, so a test run leaves the
   working tree untouched.
 - Beyond the tests, a behaviour change is verified by running
-  `src/Log4NetSample/bin/Release/net10.0/Log4NetSample.exe` and checking that `Errorlog.txt` appears
+  `src/Log4NetSample/bin/Release/net11.0/Log4NetSample.exe` and checking that `Errorlog.txt` appears
   next to it with both expected lines and that the run prints nothing to stderr. The tests cannot
   cover that last part, they configure log4net directly and never go through `ConfigurationManager`.
   Never claim a run happened without running it.
